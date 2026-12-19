@@ -1,0 +1,7 @@
+[tools]
+node = "26.13.1"
+
+[tasks]
+test = "scripts/test.sh"
+check-omp = { description = "Load the extension into the omp on PATH and check that it finds omp's settings registry", run = "scripts/check-omp.sh" }
+publish = "scripts/publish.sh"

@@ -1,0 +1,4 @@
+node_modules/
+.npmrc
+*.tgz
+.omp/scratchpad/

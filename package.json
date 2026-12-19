@@ -1,0 +1,18 @@
+{
+	"name": "omp-event-hooks",
+	"version": "0.1.0",
+	"description": "Claude Code's hook events for oh-my-pi, configured in omp's own config.yml: tool, prompt, stop, compaction and session hooks, with context kept out of the system prompt",
+	"license": "MIT",
+	"type": "module",
+	"omp": {
+		"extensions": ["./src/index.ts"]
+	},
+	"files": ["src", "THIRD_PARTY_NOTICES.txt"],
+	"keywords": ["omp", "oh-my-pi", "omp-package", "extension", "hooks", "claude-code", "context"],
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/rgeraskin/omp-event-hooks.git"
+	},
+	"bugs": "https://github.com/rgeraskin/omp-event-hooks/issues",
+	"homepage": "https://github.com/rgeraskin/omp-event-hooks#readme"
+}

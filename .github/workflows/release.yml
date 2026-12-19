@@ -1,0 +1,31 @@
+# A tag vX.Y.Z publishes the package to npm and creates the GitHub release. Nothing ships from a branch push. npm
+# trusted publishing authenticates the publish over OIDC, so there is no token: the package's settings on npmjs.com name
+# this repository and this workflow file, and the job needs id-token: write. The first version is published by hand,
+# since a trusted publisher is set up on a package that exists, and a version already on npm is skipped
+# (scripts/publish.sh). Actions are pinned by commit (the version in the comment).
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+  id-token: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: jdx/mise-action@236a21c3b91f5db6d4e174b348674a0f0caac06d  # v5.2.9
+      - run: mise run test
+      - name: Check that the tag matches package.json
+        run: test "v$(mise x -- node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+      - name: Publish to npm unless this version is already there
+        run: mise run publish
+      - name: GitHub release with the CHANGELOG section as notes
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v heading="## [$version]" 'index($0, heading) == 1 { found = 1; next } /^## \[/ { found = 0 } found' CHANGELOG.md >notes.md
+          test -s notes.md
+          gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file notes.md
+        env:
+          GH_TOKEN: ${{ github.token }}
