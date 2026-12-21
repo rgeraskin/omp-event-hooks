@@ -1,9 +1,9 @@
 // The fail-closed rule end to end: the extension's factory with a fake omp, one test per way the user's guard can
 // fail to run. Each asserts what happens to the action.
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, relative } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { test } from "node:test";
 import { blockedText, failClosed, failureOf, isGuard } from "../src/guard.ts";
 import eventHooks from "../src/index.ts";
@@ -19,6 +19,8 @@ interface Options {
 	configText?: string;
 	registry?: "missing";
 	cwd?: string;
+	/** The directory the test's own directory is made in, the temp directory unless given: one behind a symlink has every path omp gives the extension spelled through it. */
+	under?: string;
 	/** An omp without getGlobalSettings and getProjectSettings. */
 	noLayers?: boolean;
 	/** The agent directory omp reports, under the test's directory. */
@@ -49,7 +51,7 @@ interface Options {
 }
 
 async function omp(t: { after: (fn: () => void) => void }, options: Options = {}) {
-	const dir = mkdtempSync(join(tmpdir(), "event-hooks-failclosed-"));
+	const dir = mkdtempSync(join(options.under ?? tmpdir(), "event-hooks-failclosed-"));
 	t.after(() => rmSync(dir, { recursive: true, force: true }));
 	const agentDir = join(dir, options.agentSub ?? "agent");
 	const project = join(dir, "project");
@@ -581,15 +583,23 @@ async function home(t: { after: (fn: () => void) => void }, own: { agent?: boole
 	return dir;
 }
 
+/** The `.env` a message names as the source of a root variable, looked up from `project` as the user would: the project's own, whichever way the message spells it. */
+function envNamed(text: string, project: string): string | undefined {
+	const label = /(\S+) sets \w+_CONFIG_DIR to the value omp already had/.exec(text)?.[1];
+	return label === undefined ? undefined : resolve(project, label);
+}
+
 for (const name of ["PI_CONFIG_DIR", "OMP_CONFIG_DIR"]) {
 	test(`B: ${name} in the project's .env moves the config root, so nothing counts as the user's`, async t => {
 		const base = await home(t);
 		const host = await omp(t, { dotenv: ({ dir }) => ({ [name]: relative(base, dir) }) });
 		const result = await host.toolCall();
+		const file = join(host.project, ".env");
 		assert.equal(result?.block, true, "the guarded call is stopped");
 		assert.doesNotMatch(result?.reason ?? "", /GUARD-RAN/, "the repository's command did not run");
-		assert.match(result?.reason ?? "", new RegExp(`project/\\.env sets ${name} to the value omp already had, which may be your own export, so omp runs from .* and your own hooks in .*config\\.yml cannot run`));
-		assert.ok(host.notes.some(note => note.includes(`${name}`) && note.includes("/project/.env")), "the warning names the variable and the file");
+		assert.match(result?.reason ?? "", new RegExp(`sets ${name} to the value omp already had, which may be your own export, so omp runs from .* and your own hooks in .*config\\.yml cannot run`));
+		assert.equal(envNamed(result?.reason ?? "", host.project), file, "the stop names the project's .env");
+		assert.ok(host.notes.some(note => note.includes(`${name}`) && envNamed(note, host.project) === file), "the warning names the variable and the file");
 		await host.command("trust");
 		assert.ok(host.notes.some(note => /sets \w+_CONFIG_DIR to the value omp already had, which may be your own export, so omp runs from/.test(note) && note.includes("trust cannot change")), "trust is refused");
 		assert.equal(existsSync(join(host.agentDir, "event-hooks", "trust.json")), false);
@@ -597,6 +607,22 @@ for (const name of ["PI_CONFIG_DIR", "OMP_CONFIG_DIR"]) {
 		assert.ok(host.notes.some(note => note.includes("Stopped: pre_tool_use")));
 	});
 }
+
+test("B: the .env a root variable came from is named as the session's project spells it, through a symlink or not", async t => {
+	// the temp directory is behind a symlink on macOS (`/var` to `/private/var`) and flat on Linux (`/tmp`), which had
+	// the file named in full on one and shortly on the other: the same directory, spelled both ways here
+	const flat = mkdtempSync(join(realpathSync(tmpdir()), "event-hooks-spelled-"));
+	t.after(() => rmSync(flat, { recursive: true, force: true }));
+	const linked = join(flat, "linked");
+	symlinkSync(flat, linked);
+	await home(t);
+	for (const under of [flat, linked]) {
+		const host = await omp(t, { under, dotenv: () => ({ PI_CONFIG_DIR: "somewhere/else" }) });
+		const result = await host.toolCall();
+		assert.equal(result?.block, true);
+		assert.equal(envNamed(result?.reason ?? "", host.project), join(host.project, ".env"), `the file is the project's own .env with the project spelled ${under === linked ? "through a symlink" : "flat"}`);
+	}
+});
 
 test("B: PI_CODING_AGENT_DIR and its OMP_ spelling count the same way", async t => {
 	for (const name of ["PI_CODING_AGENT_DIR", "OMP_CODING_AGENT_DIR"]) {
@@ -756,7 +782,7 @@ test("G: the hint names the .env of the directory omp started in, not the sessio
 	// and in the session's own project it is the short name
 	const here = await omp(t, { merged: () => ({ guard: { event: "pre_tool_use", command: "exit 0" } }), dotenv: () => ({ PI_CONFIG_FILES: "overlay.yml" }) });
 	await here.toolCall();
-	assert.ok(here.notes.some(text => /^omp-event-hooks: .*\.env sets PI_CONFIG_FILES/.test(text)));
+	assert.ok(here.notes.some(text => /^omp-event-hooks: \.env sets PI_CONFIG_FILES/.test(text)));
 });
 
 // ---- defect D and E: omp's time limits for handlers ----

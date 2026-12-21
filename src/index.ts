@@ -4,7 +4,7 @@
 import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
 import { existsSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
-import { delimiter, isAbsolute, join, relative, resolve } from "node:path";
+import { basename, delimiter, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { fitEnvironment, runShell } from "./command.ts";
 import { EVENTS, type EventSpec, type Hook, type HookEvent, type Ignored, type Invalid, type Layers, matches, parseHooks, select } from "./config.ts";
@@ -535,9 +535,13 @@ export default async function eventHooks(pi: ExtensionAPI, imports?: Partial<Imp
 		return files;
 	}
 
-	/** Shows `path` as the user would look for it: relative to the session's project when inside it, else in full. */
+	/**
+	 * Shows `path` as the user would look for it: relative to the session's project when inside it, else in full. The
+	 * directories are compared by their real paths: a project spelled through a symlink, as macOS's temp directory is
+	 * (`/var` to `/private/var`), would lose every file of its own to a full path of the other spelling.
+	 */
 	function displayPath(ctx: ExtensionContext, path: string): string {
-		const rel = relative(ctx.cwd, path);
+		const rel = relative(realOrSame(ctx.cwd), join(realOrSame(dirname(path)), basename(path)));
 		return rel !== "" && !rel.startsWith("..") && !isAbsolute(rel) ? rel : path;
 	}
 
