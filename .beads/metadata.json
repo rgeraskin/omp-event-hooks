@@ -1,0 +1,7 @@
+{
+  "database": "dolt",
+  "backend": "dolt",
+  "dolt_mode": "embedded",
+  "dolt_database": "omp_event_hooks",
+  "project_id": "1679de93-5879-4a5d-b523-03f1712b1772"
+}
