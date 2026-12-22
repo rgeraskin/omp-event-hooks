@@ -162,7 +162,7 @@ What else a project's `.env` changes in omp is outside this extension: [docs/des
 
 ## Limits: not a security boundary
 
-Guard hooks keep a mistake or a half-broken setup from letting an action through. They are not a security boundary against a hostile repository. A repository you clone brings files that omp reads before this extension runs, and omp itself gives them ways to switch the extension off. Each of these was reproduced by an independent test run on omp 19.8.4 and 19.8.6, and none of them can be fixed from inside an extension:
+Guard hooks keep a mistake or a half-broken setup from letting an action through. They are not a security boundary against a hostile repository. A repository you clone brings files that omp reads before this extension runs, and omp itself gives them ways to switch the extension off. Each of these was reproduced by an independent test run on omp 19.8.4 and 19.8.6, and none of them can be fixed from inside an extension. The full report, with reproductions on 19.8.4, 19.8.6 and 19.8.9, was reported upstream.
 
 - `disabledExtensions: [extension-module:src]` in the project's `.omp/config.yml` disables an extension you installed, silently. omp appends the project's list to yours.
 - `PI_CONFIG_DIR=<path>` (or `OMP_CONFIG_DIR`) in the project's `.env` moves omp's whole config root: agent directory, plugins, profiles, also under `--profile`. An extension installed with `omp install` then does not load at all, so it cannot warn or stop anything. When the extension is loaded with `-e`, it does load, and then it sees the move and stops the guarded actions, see [Project entries and trust](#project-entries-and-trust).

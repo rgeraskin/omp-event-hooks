@@ -232,7 +232,7 @@ A command runs as written. `sh -c` exits with 2 for a syntax error, the code of 
 
 ### Limits
 
-Guard hooks are not a security boundary against a hostile repository. omp gives a project more than one way to switch the extension off, and none of them can be fixed by an extension. Each was reproduced by an independent test run on omp 19.8.4 and 19.8.6:
+Guard hooks are not a security boundary against a hostile repository. omp gives a project more than one way to switch the extension off, and none of them can be fixed by an extension. Each was reproduced by an independent test run on omp 19.8.4 and 19.8.6. The full report, with reproductions on 19.8.4, 19.8.6 and 19.8.9, was reported upstream:
 
 - A project's `.omp/config.yml` with `disabledExtensions: [extension-module:src]` disables an extension that is installed, silently: omp appends the project's list to the user's.
 - `PI_CONFIG_DIR` in the project's `.env` moves omp's config root, so an installed extension is not loaded. With `-e` it is loaded, and this extension then stops the guarded actions (see A project's `.env`).
