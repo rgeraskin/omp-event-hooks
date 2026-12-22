@@ -1,7 +1,9 @@
 [tools]
 node = "26.13.1"
+"github:gastownhall/beads" = "1.4.0"
 
 [tasks]
+check-bd-prime = { description = "Compare upstream Beads workflow text when the bd pin changes", run = "bash scripts/check-bd-prime.sh" }
 test = "scripts/test.sh"
 check-omp = { description = "Load the extension into the omp on PATH and check that it finds omp's settings registry", run = "scripts/check-omp.sh" }
 publish = "scripts/publish.sh"
